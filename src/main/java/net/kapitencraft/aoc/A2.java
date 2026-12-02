@@ -1,65 +1,36 @@
 package net.kapitencraft.aoc;
 
-import java.io.*;
-import java.util.ArrayList;
-import java.util.List;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
 
 public class A2 {
 
-    public static void main(String[] args) throws IOException {
-        File file = new File("assets/input2.txt");
+    static void main(String[] args) throws IOException {
+        List<String> lines = Files.readAllLines(Path.of("assets/input2.txt"));
 
-        String content = new BufferedReader(new FileReader(file)).readLine();
-        String[] split = content.split(",");
-        long amount = 0;
-        for (String s : split) {
-            String[] range = s.split("-");
-            long min = Long.parseLong(range[0]);
-            long max = Long.parseLong(range[1]);
-            for (long i = min; i <= max; i++) {
-                if (isRepetitiveAnySize(i)) {
-                    System.out.println(i);
-                    amount += i;
-                }
-            }
-        }
-        System.out.println(amount);
-    }
+        String program = lines.getFirst();
 
-    private static List<Integer> getDividers(int v) {
-        if (v == 1) return List.of();
-        List<Integer> dividers = new ArrayList<>();
-        if ((v & 1) == 0) dividers.add(2);
-        for (int i = 3; i <= v; i++) {
-            if (v % i == 0) dividers.add(i);
-        }
-        return dividers;
-    }
+        String order = "roygbv";
 
-    private static boolean isRepetitive(long i) {
-        String s = String.valueOf(i);
-        if ((s.length() & 1) != 0) return false;
-        int section = s.length() / 2;
-        for (int j = 0; j < section; j++) {
-            for (int k = 1; k < section; k++) {
-                if (s.charAt(j) != s.charAt(j + k * section)) return false;
-            }
-        }
-        return true;
-    }
+        int cIndex = 0;
+        int sum = 0;
 
-    private static boolean isRepetitiveAnySize(long i) {
-        String s = String.valueOf(i);
-        List<Integer> sizes = getDividers(s.length());
-        s: for (int size : sizes) {
-            int section = s.length() / size;
-            for (int j = 0; j < section; j++) {
-                for (int k = 1; k < (s.length() / section); k++) {
-                    if (s.charAt(j) != s.charAt(j + k * section)) continue s;
-                }
-            }
-            return true;
+        int p = 0;
+        while (p < program.length()) {
+
+
+            int i = order.indexOf(program.charAt(p));
+            int diff = i - cIndex;
+            cIndex = i;
+            if (diff <= 0)
+                diff += 6;
+
+            sum += diff;
+
+            p++;
         }
-        return false;
+        System.out.println(sum);
     }
 }
