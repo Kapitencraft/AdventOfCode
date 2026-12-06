@@ -85,6 +85,10 @@ public record Vec2(int x, int y) {
         return field[y][x];
     }
 
+    public <T> T pickInverted(T[][] field) {
+        return field[x][y];
+    }
+
     public void set(char[][] field, char target) {
         field[y][x] = target;
     }
