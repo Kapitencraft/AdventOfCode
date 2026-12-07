@@ -100,4 +100,8 @@ public record Vec2(int x, int y) {
     public Vec2 scale(int factor) {
         return new Vec2(this.x * factor, this.y * factor);
     }
+
+    public Vec2 div(int factor) {
+        return new Vec2(this.x / factor, this.y / factor);
+    }
 }
