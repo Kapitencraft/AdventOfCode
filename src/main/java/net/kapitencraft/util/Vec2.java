@@ -1,7 +1,9 @@
 package net.kapitencraft.util;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Collector;
 
 public record Vec2(int x, int y) {
     public static final Vec2
@@ -103,5 +105,17 @@ public record Vec2(int x, int y) {
 
     public Vec2 div(int factor) {
         return new Vec2(this.x / factor, this.y / factor);
+    }
+
+    public String toShortString() {
+        return "[" + this.x + "," + this.y + "]";
+    }
+
+    public static Vec2 sum(List<Vec2> list) {
+        Vec2 v = Vec2.NULL;
+        for (Vec2 vec2 : list) {
+            v = v.add(vec2);
+        }
+        return v;
     }
 }
