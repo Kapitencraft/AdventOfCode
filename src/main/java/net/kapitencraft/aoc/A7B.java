@@ -106,7 +106,7 @@ public class A7B {
             target = target.insert(value, operation.copy());
 
             System.out.println(target);
-            Thread.sleep(500);
+            //Thread.sleep(500);
         }
         System.out.println(value);
     }
