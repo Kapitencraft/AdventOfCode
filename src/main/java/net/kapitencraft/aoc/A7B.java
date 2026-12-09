@@ -13,49 +13,73 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 public class A7B {
-    private static final String SEARCH_TARGET = "SHOVEL";
+    private static final String SEARCH_TARGET = "X";
 
     static void main() throws IOException, InterruptedException {
         String[] lines = Files.readAllLines(Path.of("assets/input7.txt")).toArray(String[]::new);
 
-        Map<String, List<Operation>> operations = new HashMap<>();
+        Map<String, List<Pair<Integer, Operation>>> operations = new HashMap<>();
+        Set<Integer> consumedOperations = new HashSet<>();
 
-        for (String line : lines) {
+        for (int i = 0; i < lines.length; i++) {
+            String line = lines[i];
             StringReader reader = new StringReader(line);
             String name = reader.readUntil(' ');
             reader.skip(4); //skip ' is '
 
             if (reader.peek() == 'a') { //absolute
                 reader.skip(3);
-                operations.computeIfAbsent(name, _ -> new ArrayList<>()).add(new Value(readPosition(reader)));
+                addOp(operations, i, name, new Value(readPosition(reader)));
             } else {
                 if (reader.peek() == 'b') { //in between
                     reader.skip(8);
                     String a = reader.readUntil(' ');
                     reader.skip(5);
                     String c = reader.readUntil(' ');
-                    operations.computeIfAbsent(name, _ -> new ArrayList<>()).add(new Div2(PointArithmetic.createAdd(new Reference(a), new Reference(c))));
-
+                    //name = (a + c) / 2
+                    addOp(operations, i, name, new Div2(PointArithmetic.createAdd(new Reference(a), new Reference(c))));
+                    //a = 2 * name - c
+                    addOp(operations, i, a, PointArithmetic.createSubtraction(new Mul2(new Reference(name)), new Reference(c)));
+                    //c = 2 * name - a
+                    addOp(operations, i, c, PointArithmetic.createSubtraction(new Mul2(new Reference(name)), new Reference(a)));
                 } else { //relative
                     Vec2 diff = readPosition(reader);
                     reader.skip(6);
                     String diffName = reader.readUntil(' ');
-                    operations.computeIfAbsent(name, _ -> new ArrayList<>()).add(PointArithmetic.createAdd(new Reference(diffName), new Value(diff)));
+                    //name = diffName + diff
+                    addOp(operations, i, name, PointArithmetic.createAdd(new Reference(diffName), new Value(diff)));
+                    //diffName = name - diff
+                    addOp(operations, i, diffName, PointArithmetic.createSubtraction(new Reference(name), new Value(diff)));
                 }
             }
         }
 
-        Map<String, Operation> immutableOperations = new HashMap<>();
+        List<Pair<Integer, Operation>> targets = operations.get(SEARCH_TARGET);
 
-        List<Operation> targets = operations.get(SEARCH_TARGET);
-
-        Operation target = targets.getFirst().copy();
+        Pair<Integer, Operation> first = targets.getFirst();
+        Operation target = first.right().copy();
+        consumedOperations.add(first.left());
         targets.removeFirst();
+        Map<String, Operation> immutableOperations = new HashMap<>();
         immutableOperations.put(SEARCH_TARGET, target);
 
+        //remove
+        for (Iterator<Map.Entry<String, List<Pair<Integer, Operation>>>> iterator = operations.entrySet().iterator(); iterator.hasNext(); ) {
+            Map.Entry<String, List<Pair<Integer, Operation>>> entry = iterator.next();
+
+            List<Pair<Integer, Operation>> value = entry.getValue();
+            if (value.size() == 1 &&
+                    ((!(value.getFirst().right() instanceof Value) &&
+                    !(value.getFirst().right() instanceof Reference)) || consumedOperations.contains(value.getFirst().left()))) {
+                iterator.remove();
+                consumedOperations.add(value.getFirst().left());
+            }
+        }
+
+        int inserts = 0;
         Set<String> notFound = new HashSet<>();
+        System.out.println(target);
         while (!(target instanceof Value(Vec2 value))) {
-            System.out.println(target);
             String value = target.findReference(notFound);
             if (value == null) {
                 System.out.println("unable to complete system, missing references: " + notFound);
@@ -64,48 +88,31 @@ public class A7B {
             Operation operation = immutableOperations.get(value);
 
             if (operation == null) {
-                operation = tryFindOperation(operations, value, immutableOperations);
-            }
-
-            if (operation == null) {
-
-                String opTarget = null;
-                Operation op = null;
-                a: for (Map.Entry<String, List<Operation>> operationEntry : operations.entrySet()) {
-                    for (Operation operation1 : operationEntry.getValue()) {
-                        if (operation1.hasReference(value)) {
-                            op = operation1;
-                            opTarget = operationEntry.getKey();
-                            operationEntry.getValue().remove(operation1);
-                            if (operationEntry.getValue().isEmpty())
-                                operations.remove(opTarget);
-                            break a;
-                        }
+                List<Pair<Integer, Operation>> pairs = operations.get(value);
+                for (Iterator<Pair<Integer, Operation>> iterator = pairs.iterator(); iterator.hasNext(); ) {
+                    Pair<Integer, Operation> pair = iterator.next();
+                    iterator.remove();
+                    if (!consumedOperations.contains(pair.left())) {
+                        operation = pair.right();
+                        consumedOperations.add(pair.left());
+                        immutableOperations.put(value, operation);
+                        break;
                     }
                 }
-
-                if (op == null) {
-                    System.out.println("no valid replacement found for " + value);
-                    notFound.add(value);
-                    continue;
-                }
-
-                Operation left = new Reference(opTarget);
-                while (!(op instanceof Reference)) {
-                    Pair<Operation, Operation> pair = op.stepSolve(left, value);
-                    left = pair.left();
-                    op = pair.right();
-                }
-                operation = left;
-                immutableOperations.put(value, left);
             }
 
-            System.out.printf("inserting %s = %s\n", value, operation);
+            inserts++;
+            System.out.printf("inserting %s = %s (%s)\n", value, operation, inserts);
             target = target.insert(value, operation.copy());
 
-            Thread.sleep(2000);
+            System.out.println(target);
+            Thread.sleep(500);
         }
         System.out.println(value);
+    }
+
+    private static void addOp(Map<String, List<Pair<Integer, Operation>>> operations, int n, String name, Operation operation) {
+        operations.computeIfAbsent(name, _ -> new ArrayList<>()).add(Pair.of(n, operation));
     }
 
     private static @Nullable Operation tryFindOperation(Map<String, List<Operation>> operations, String value, Map<String, Operation> immutableOperations) {
